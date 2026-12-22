@@ -16,12 +16,10 @@ return [
     | Shipping
     |--------------------------------------------------------------------------
     |
-    | The customer picks a delivery zone at checkout. Each zone has a fee;
-    | zones marked `free_over_threshold` deliver free once the cart subtotal
-    | reaches `free_threshold`. Confirmed business rule: free delivery within
-    | Nairobi on orders of KES 5,000 or more; otherwise KES 300 anywhere in Kenya. Checkout, the storefront copy and the Product
-    | structured data all read these values, so what is advertised always
-    | matches what is charged.
+    | The customer picks a delivery zone at checkout. Each zone has a flat fee,
+    | charged on every order whatever its value. Checkout, the storefront copy
+    | and the Product structured data all read these values, so what is
+    | advertised always matches what is charged.
     |
     | Handling/transit days ("1-2") are only published when set, since they
     | must reflect real operational data.
@@ -29,17 +27,14 @@ return [
     */
 
     'shipping' => [
-        'free_threshold' => (float) env('SHOP_FREE_SHIPPING_THRESHOLD', 5000),
         'zones' => [
             'nairobi' => [
                 'label' => 'Within Nairobi',
                 'fee' => (float) env('SHOP_NAIROBI_DELIVERY_FEE', 300),
-                'free_over_threshold' => true,
             ],
             'outside_nairobi' => [
                 'label' => 'Outside Nairobi',
                 'fee' => (float) env('SHOP_OUTSIDE_NAIROBI_DELIVERY_FEE', 300),
-                'free_over_threshold' => false,
             ],
         ],
         'handling_days' => env('SHOP_HANDLING_DAYS'),

@@ -154,9 +154,9 @@ new #[Layout('layouts.shop')] #[Title('Shop Genuine Electronics & Gadgets')] cla
             'heroTitle' => SiteContent::get('hero_title', 'Genuine Electronics & Gadgets, Delivered Fast Across Kenya'),
             'heroSubtitle' => SiteContent::get('hero_subtitle', 'Routers, MiFi devices, laptops, accessories and more, all backed by our value promise and secure Paystack checkout.'),
             'heroButtonText' => SiteContent::get('hero_button_text', 'Shop All Products'),
-            'promoText' => SiteContent::get('promo_bar_text', 'Free Delivery in Nairobi on Orders of KES 5,000+ · Pay Securely with Paystack'),
+            'promoText' => SiteContent::get('promo_bar_text', 'Delivery Across Kenya · Pay Securely with Paystack'),
             'dealsEndAt' => now('Africa/Nairobi')->endOfDay()->toIso8601String(),
-            'freeThreshold' => Shipping::freeThreshold(),
+            'deliveryFee' => Shipping::nationwideFee(),
         ];
     }
 };
@@ -368,7 +368,7 @@ new #[Layout('layouts.shop')] #[Title('Shop Genuine Electronics & Gadgets')] cla
         <section class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Why shop with us">
             @foreach ([
                 ['icon' => 'truck', 'title' => 'Delivered to you', 'text' => 'Anywhere in Kenya', 'tint' => 'bg-teal-50 text-teal-700'],
-                ['icon' => 'gift', 'title' => 'Free in Nairobi', 'text' => 'On orders of ' . $money($freeThreshold) . '+', 'tint' => 'bg-orange-50 text-orange-600'],
+                ['icon' => 'banknotes', 'title' => 'Pay delivery on arrival', 'text' => $money($deliveryFee) . ' delivery fee', 'tint' => 'bg-orange-50 text-orange-600'],
                 ['icon' => 'device-phone-mobile', 'title' => 'Pay with M-Pesa', 'text' => 'Secured by Paystack', 'tint' => 'bg-lime-50 text-lime-700'],
                 ['icon' => 'shield-check', 'title' => 'Genuine products', 'text' => number_format($this->stats['products']) . '+ items in stock', 'tint' => 'bg-sky-50 text-sky-700'],
             ] as $perk)

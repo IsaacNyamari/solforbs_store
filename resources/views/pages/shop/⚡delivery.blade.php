@@ -85,10 +85,7 @@ new #[Layout('layouts.shop')] #[Title('Delivery Information')] class extends Com
                     <div>
                         <dt class="font-medium text-zinc-800">{{ $zone['label'] }}</dt>
                         <dd>
-                            {{ $zone['fee'] > 0 ? $currency . ' ' . number_format($zone['fee'], 0) : 'Free' }}
-                            @if ($zone['free_over_threshold'] && $zone['fee'] > 0)
-                                &middot; <strong class="text-teal-700">free on orders of {{ $currency }} {{ number_format(Shipping::freeThreshold(), 0) }} or more</strong>
-                            @endif
+                            {{ $currency }} {{ number_format($zone['fee'], 0) }}
                         </dd>
                     </div>
                 @endforeach

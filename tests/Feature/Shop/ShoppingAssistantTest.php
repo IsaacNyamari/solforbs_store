@@ -225,7 +225,7 @@ test('without gemini, delivery, payment and greeting messages get answers instea
     expect($result['products'])->toBe([])
         ->and($result['reply'])->toContain($expected);
 })->with([
-    'delivery' => ['hello, do you deliver to Mombasa?', 'Free delivery within Nairobi'],
+    'delivery' => ['hello, do you deliver to Mombasa?', 'Delivery across Kenya is KES 300.'],
     'payment' => ['can I pay with mpesa', 'M-Pesa'],
     'greeting' => ['hello there', 'Tell me what you are looking for'],
 ]);

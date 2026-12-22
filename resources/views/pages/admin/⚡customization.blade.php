@@ -50,7 +50,7 @@ new #[Layout('layouts.admin')] #[Title('Customize Store')] class extends Compone
 
     public function mount(): void
     {
-        $this->promoBarText = SiteContent::get('promo_bar_text', 'Free Delivery in Nairobi on Orders of KES 5,000+ · Pay Securely with Paystack');
+        $this->promoBarText = SiteContent::get('promo_bar_text', 'Delivery Across Kenya · Pay Securely with Paystack');
 
         $this->contactPhone = SiteContent::get('contact_phone', config('shop.contact_phone'));
 

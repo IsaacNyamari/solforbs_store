@@ -209,7 +209,7 @@ test('paystack webhook rejects an invalid signature', function () {
     $response->assertStatus(401);
 });
 
-test('delivery is free within Nairobi only once the order reaches KES 5,000', function (string $zone, float $price, float $expectedFee) {
+test('every order is quoted the zone delivery fee whatever its value', function (string $zone, float $price, float $expectedFee) {
     app(Cart::class)->add(Product::factory()->create(['price' => $price]), 1);
 
     Livewire::test('pages::shop.checkout')
@@ -218,11 +218,10 @@ test('delivery is free within Nairobi only once the order reaches KES 5,000', fu
         // The delivery fee is paid on delivery, so it is never charged online.
         ->assertViewHas('total', $price);
 })->with([
-    'nairobi above threshold' => ['nairobi', 6000, 0.0],
-    'nairobi exactly at threshold' => ['nairobi', 5000, 0.0],
-    'nairobi below threshold' => ['nairobi', 4999, 300.0],
-    'outside nairobi above threshold' => ['outside_nairobi', 6000, 300.0],
-    'outside nairobi below threshold' => ['outside_nairobi', 1000, 300.0],
+    'nairobi large order' => ['nairobi', 6000, 300.0],
+    'nairobi small order' => ['nairobi', 4999, 300.0],
+    'outside nairobi large order' => ['outside_nairobi', 6000, 300.0],
+    'outside nairobi small order' => ['outside_nairobi', 1000, 300.0],
 ]);
 
 test('checkout requires a delivery area before placing the order', function () {

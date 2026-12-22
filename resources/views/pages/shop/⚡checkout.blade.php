@@ -30,7 +30,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
 
     /**
      * Delivery zone key from config('shop.shipping.zones'). Deliberately has no
-     * default so nobody gets Nairobi's free delivery without choosing it.
+     * default so the customer always chooses where the order is going.
      */
     public string $deliveryZone = '';
 
@@ -70,9 +70,9 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         return ['deliveryZone.required' => 'Please choose your delivery area.'];
     }
 
-    public function shippingFee(float $subtotal): ?float
+    public function shippingFee(): ?float
     {
-        return Shipping::feeFor($subtotal, $this->deliveryZone);
+        return Shipping::feeFor($this->deliveryZone);
     }
 
     public function placeOrder(Cart $cart, PaystackService $paystack, CompletePaidOrder $completeOrder): void
@@ -96,7 +96,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         // Checkout charges the products only. The delivery fee is recorded on
         // the order but paid on delivery, so it is not part of the total.
         $subtotal = (float) $items->sum('subtotal');
-        $shipping = (float) $this->shippingFee($subtotal);
+        $shipping = (float) $this->shippingFee();
         $total = $subtotal;
 
         $order = Order::create([
@@ -269,7 +269,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
     {
         $items = $cart->items();
         $subtotal = (float) $items->sum('subtotal');
-        $shipping = $this->shippingFee($subtotal);
+        $shipping = $this->shippingFee();
 
         return [
             'items' => $items,
@@ -343,9 +343,6 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
                                         <span class="block text-zinc-500">
                                             KES {{ number_format($zone['fee'], 0) }}, paid on delivery
                                         </span>
-                                        @if ($zone['free_over_threshold'])
-                                            <span class="block text-xs text-teal-700">Free on orders of KES {{ number_format(Shipping::freeThreshold(), 0) }}+</span>
-                                        @endif
                                     </span>
                                 </label>
                             @endforeach
@@ -412,16 +409,11 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
                             @if ($shipping === null)
                                 Choose delivery area
                             @else
-                                {{ $shipping > 0 ? 'KES ' . number_format($shipping, 0) : 'Free' }}
+                                KES {{ number_format($shipping, 0) }}
                             @endif
                         </span>
                     </div>
                     <p class="mt-1 text-xs text-zinc-500">Not included above. Paid on delivery.</p>
-                    @if ($deliveryZone === 'nairobi' && $shipping > 0)
-                        <p class="mt-1 text-xs text-teal-700">
-                            Add KES {{ number_format(Shipping::freeThreshold() - $subtotal, 0) }} more for free delivery within Nairobi.
-                        </p>
-                    @endif
                 </div>
 
                 <button type="submit" wire:loading.attr="disabled" wire:target="placeOrder"

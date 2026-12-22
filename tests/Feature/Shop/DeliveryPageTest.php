@@ -6,14 +6,14 @@ beforeEach(function () {
 
 test('delivery page shows the fees the checkout actually charges', function () {
     config([
-        'shop.shipping.free_threshold' => 7000,
         'shop.shipping.zones.nairobi.fee' => 250,
         'shop.shipping.zones.outside_nairobi.fee' => 450,
     ]);
 
     $this->get(route('delivery'))
         ->assertOk()
-        ->assertSeeInOrder(['Within Nairobi', 'KES 250', 'free on orders of KES 7,000 or more', 'Outside Nairobi', 'KES 450']);
+        ->assertSeeInOrder(['Within Nairobi', 'KES 250', 'Outside Nairobi', 'KES 450'])
+        ->assertDontSee('free on orders');
 });
 
 test('unconfigured delivery areas return 404', function () {

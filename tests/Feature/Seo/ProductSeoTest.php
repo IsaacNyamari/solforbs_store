@@ -82,13 +82,13 @@ test('genuine discounts expose the original price as a strikethrough price', fun
         ->and($schema['offers']['priceSpecification']['priceType'])->toBe('https://schema.org/StrikethroughPrice');
 });
 
-test('the offer never advertises free shipping nationwide since it only applies within Nairobi', function () {
+test('the offer publishes the delivery fee and never advertises free delivery', function () {
     $expensive = Product::factory()->create(['price' => 9000]);
 
     $response = $this->get(route('shop.product', $expensive->slug));
 
     expect(productSchema($response->getContent())['offers']['shippingDetails']['shippingRate']['value'])->toBe('300.00');
-    $response->assertSee('Free delivery within Nairobi on orders of KES 5,000 or more.');
+    $response->assertSee('Delivery across Kenya is KES 300.')->assertDontSee('Free delivery');
 });
 
 test('product page includes breadcrumb structured data', function () {

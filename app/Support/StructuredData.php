@@ -69,9 +69,8 @@ class StructuredData
     }
 
     /**
-     * Country-level shipping for Kenya. Free delivery only applies within
-     * Nairobi, so the rate published here is the one that holds anywhere in
-     * Kenya; advertising "free" nationwide would understate the cost.
+     * Country-level shipping for Kenya, using the rate that holds anywhere in
+     * the country so the cost is never understated.
      *
      * @return array<string, mixed>
      */

@@ -197,10 +197,6 @@ class Order extends Model
 
     public function deliveryFeeLabel(): string
     {
-        if ((float) $this->shipping_fee <= 0) {
-            return 'Free';
-        }
-
         $amount = $this->currency.' '.number_format((float) $this->shipping_fee, 0);
 
         return $this->deliveryFeeDueOnDelivery() ? $amount.', paid on delivery' : $amount;
