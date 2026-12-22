@@ -175,6 +175,12 @@ test('paystack webhook completes the order when the payment succeeds', function 
         ],
     ];
 
+    // The webhook only names the order: the outcome is read back from Paystack.
+    Http::fake(['api.paystack.co/transaction/verify/PSK-TEST-123' => Http::response([
+        'status' => true,
+        'data' => [...$payload['data'], 'status' => 'success'],
+    ])]);
+
     $body = json_encode($payload);
     $signature = hash_hmac('sha512', $body, 'sk_test_fake');
 
@@ -209,7 +215,8 @@ test('delivery is free within Nairobi only once the order reaches KES 5,000', fu
     Livewire::test('pages::shop.checkout')
         ->set('deliveryZone', $zone)
         ->assertViewHas('shipping', $expectedFee)
-        ->assertViewHas('total', $price + $expectedFee);
+        // The delivery fee is paid on delivery, so it is never charged online.
+        ->assertViewHas('total', $price);
 })->with([
     'nairobi above threshold' => ['nairobi', 6000, 0.0],
     'nairobi exactly at threshold' => ['nairobi', 5000, 0.0],
@@ -237,7 +244,7 @@ test('checkout requires a delivery area before placing the order', function () {
     Http::assertNothingSent();
 });
 
-test('orders outside Nairobi are charged delivery and record the chosen area', function () {
+test('orders outside Nairobi record the delivery fee without charging it online', function () {
     config(['services.paystack.secret_key' => 'sk_test_fake']);
     Http::fake(['api.paystack.co/charge' => Http::response(['status' => true, 'data' => ['reference' => 'ref', 'status' => 'pay_offline']])]);
     app(Cart::class)->add(Product::factory()->create(['price' => 6000]), 1);
@@ -253,6 +260,6 @@ test('orders outside Nairobi are charged delivery and record the chosen area', f
 
     $order = Order::sole();
     expect((float) $order->shipping_fee)->toBe(300.0)
-        ->and((float) $order->total)->toBe(6300.0)
+        ->and((float) $order->total)->toBe(6000.0)
         ->and($order->shipping_address)->toBe('123 Test Street, Mombasa (Outside Nairobi)');
 });

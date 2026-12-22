@@ -12,10 +12,10 @@ test('admin can update a paid order status', function () {
 
     Livewire::actingAs($admin)
         ->test('pages::admin.order-show', ['order' => $order])
-        ->set('status', 'completed')
+        ->set('status', 'delivered')
         ->call('updateStatus');
 
-    expect($order->fresh()->status)->toBe('completed');
+    expect($order->fresh()->status)->toBe('delivered');
 });
 
 test('admin orders list can be filtered by status', function () {
@@ -57,7 +57,7 @@ test('unpaid orders cannot be opened or completed by an admin', function () {
 
     expect(fn () => Livewire::actingAs($admin)
         ->test('pages::admin.orders')
-        ->call('updateStatus', $unpaid->id, 'completed'))
+        ->call('updateStatus', $unpaid->id, 'delivered'))
         ->toThrow(ModelNotFoundException::class);
 
     expect($unpaid->fresh()->status)->toBe('pending');
