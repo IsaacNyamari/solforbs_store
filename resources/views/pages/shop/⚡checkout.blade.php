@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\CompletePaidOrder;
+use App\Actions\ConfirmOrderPayment;
+use App\Exceptions\PaystackException;
 use App\Models\Order;
 use App\Services\Cart;
 use App\Services\PaystackService;
@@ -137,6 +139,17 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
                 'message' => $e->getMessage(),
             ]);
 
+            // Only discard the order if Paystack definitely refused the charge.
+            // Otherwise the customer may still be charged, so keep checking.
+            if (! $e instanceof PaystackException || ! $e->rejected) {
+                $this->pendingOrderId = $order->id;
+                $this->processing = true;
+                $this->pollAttempts = 0;
+                $this->statusMessage = 'We are confirming your payment request. If a prompt appears on your phone, enter your M-Pesa PIN. Please do not pay again yet.';
+
+                return;
+            }
+
             $order->delete();
 
             $message = 'Unable to start payment. Please check your phone number and try again.';
@@ -152,18 +165,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
 
         $status = $data['status'] ?? null;
 
-        if ($status === 'success') {
-            if ($completeOrder($order, $data)) {
-                session()->forget('cart');
-                $this->dispatch('cart-updated');
-                $this->redirect(route('order.success', $order->order_number), navigate: true);
-            } else {
-                $this->addError('cart', 'We could not confirm the full payment for this order. Please contact us before trying again.');
-            }
-
-            return;
-        }
-
+        // A reported success is confirmed with Paystack by the first status check.
         if (in_array($status, ['failed', 'abandoned', 'reversed'], true)) {
             $completeOrder->markFailed($order, $data);
             $reason = $data['gateway_response'] ?? ($data['message'] ?? null);
@@ -178,7 +180,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         $this->statusMessage = $data['display_text'] ?? 'A payment prompt has been sent to your phone. Enter your M-Pesa PIN to complete the order.';
     }
 
-    public function checkPaymentStatus(PaystackService $paystack, CompletePaidOrder $completeOrder): void
+    public function checkPaymentStatus(ConfirmOrderPayment $confirm): void
     {
         if (!$this->pendingOrderId) {
             return;
@@ -203,7 +205,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         $this->pollAttempts++;
 
         try {
-            $data = $paystack->verifyTransaction($order->payment_reference);
+            $data = $confirm($order);
         } catch (\Throwable $e) {
             return;
         }
@@ -211,7 +213,7 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         $status = $data['status'] ?? null;
 
         if ($status === 'success') {
-            if ($completeOrder($order, $data)) {
+            if ($order->isPaid()) {
                 session()->forget('cart');
                 $this->dispatch('cart-updated');
                 $this->redirect(route('order.success', $order->order_number), navigate: true);
@@ -225,7 +227,6 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         }
 
         if (in_array($status, ['failed', 'abandoned', 'reversed'], true)) {
-            $completeOrder->markFailed($order, $data);
             $this->processing = false;
             $this->pendingOrderId = null;
             $reason = $data['gateway_response'] ?? ($data['message'] ?? null);
@@ -239,13 +240,26 @@ new #[Layout('layouts.shop')] #[Title('Checkout')] class extends Component {
         }
     }
 
-    public function cancelProcessing(): void
+    public function cancelProcessing(ConfirmOrderPayment $confirm): void
     {
-        if ($this->pendingOrderId) {
-            Order::find($this->pendingOrderId)?->update([
-                'status' => 'cancelled',
-                'payment_status' => 'failed',
-            ]);
+        $order = $this->pendingOrderId ? Order::find($this->pendingOrderId) : null;
+
+        if ($order) {
+            try {
+                $confirm($order);
+            } catch (\Throwable $e) {
+                Log::warning('Could not check the payment being cancelled', ['order_number' => $order->order_number, 'message' => $e->getMessage()]);
+            }
+
+            if ($order->isPaid()) {
+                session()->forget('cart');
+                $this->dispatch('cart-updated');
+                $this->redirect(route('order.success', $order->order_number), navigate: true);
+
+                return;
+            }
+
+            $order->update(['status' => 'cancelled', 'payment_status' => 'failed']);
         }
 
         $this->reset('pendingOrderId', 'processing', 'statusMessage', 'pollAttempts');

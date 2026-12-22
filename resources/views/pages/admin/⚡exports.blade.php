@@ -204,10 +204,12 @@ new #[Layout('layouts.admin')] #[Title('Exports & Price List')] class extends Co
                                         </a>
                                     @endif
                                     @if ($export->isFinished())
-                                        <button type="button" wire:click="deleteExport({{ $export->id }})" wire:confirm="Delete this file?" aria-label="Delete export"
-                                            class="ml-1 rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600">
-                                            <flux:icon.trash class="size-4" />
-                                        </button>
+                                        <x-confirm-modal name="delete-export-{{ $export->id }}" action="deleteExport({{ $export->id }})" title="Delete this file?" confirm="Delete">
+                                            <button type="button" aria-label="Delete export"
+                                                class="ml-1 rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600">
+                                                <flux:icon.trash class="size-4" />
+                                            </button>
+                                        </x-confirm-modal>
                                     @endif
                                 </td>
                             </tr>

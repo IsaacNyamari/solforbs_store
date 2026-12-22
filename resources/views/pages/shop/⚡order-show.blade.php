@@ -12,12 +12,25 @@ new #[Layout('layouts.shop')] #[Title('Order Details')] class extends Component 
     {
         abort_unless($order->user_id === auth()->id(), 403);
 
-        $this->order = $order->load('items', 'payment');
+        $this->order = $order->load('items', 'payment', 'refunds');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return ["echo-private:orders.{$this->order->id},.order.updated" => 'refreshOrder'];
+    }
+
+    public function refreshOrder(): void
+    {
+        $this->order->refresh()->load('items', 'payment', 'refunds');
     }
 };
 ?>
 
-<div class="mx-auto max-w-5xl px-4 py-8">
+<div class="mx-auto max-w-5xl px-4 py-8" wire:poll.15s.visible="refreshOrder">
     <a href="{{ route('orders.index') }}" wire:navigate
         class="mb-4 inline-flex items-center gap-1.5 text-sm text-teal-700 hover:underline">
         <flux:icon.chevron-left class="size-4" />
@@ -48,6 +61,8 @@ new #[Layout('layouts.shop')] #[Title('Order Details')] class extends Component 
                 <p class="text-zinc-600">{{ $order->customer_email }}</p>
             </div>
         </div>
+
+        <x-shop.order-tracker :order="$order" class="mb-6" />
 
         <h2 class="mb-3 font-semibold text-zinc-800">Items</h2>
         <div class="divide-y divide-zinc-100 rounded-lg border border-zinc-100">
@@ -86,5 +101,18 @@ new #[Layout('layouts.shop')] #[Title('Order Details')] class extends Component 
                 </div>
             @endif
         </div>
+
+        @php($refunds = $order->refunds->filter->holdsMoney())
+        @if ($refunds->isNotEmpty())
+            <div class="mt-6 rounded-lg bg-purple-50 p-4 text-sm text-purple-900">
+                <p class="mb-1 font-semibold">Refunds</p>
+                @foreach ($refunds as $refund)
+                    <p>
+                        {{ $refund->currency }} {{ number_format((float) $refund->amount, 2) }}:
+                        {{ $refund->status === \App\Models\Refund::STATUS_PROCESSED ? 'sent. It can take up to 10 business days to reach you.' : 'being processed.' }}
+                    </p>
+                @endforeach
+            </div>
+        @endif
     </div>
 </div>

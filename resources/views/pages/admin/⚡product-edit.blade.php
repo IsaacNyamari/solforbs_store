@@ -599,11 +599,13 @@ new #[Layout('layouts.admin')] #[Title('Product')] class extends Component {
                                 @if ($loop->first)
                                     <span class="absolute bottom-1 left-1 rounded bg-teal-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Main</span>
                                 @else
-                                    <button type="button" wire:click="removeGalleryImage({{ $image->id }})" wire:confirm="Remove this image from the gallery?"
-                                        aria-label="Remove image {{ $loop->iteration }}"
-                                        class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-white text-zinc-500 shadow ring-1 ring-zinc-200 hover:text-red-600">
-                                        <flux:icon.x-mark class="size-3.5" />
-                                    </button>
+                                    <x-confirm-modal name="remove-image-{{ $image->id }}" action="removeGalleryImage({{ $image->id }})" title="Remove this image from the gallery?" confirm="Remove">
+                                        <button type="button"
+                                            aria-label="Remove image {{ $loop->iteration }}"
+                                            class="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-white text-zinc-500 shadow ring-1 ring-zinc-200 hover:text-red-600">
+                                            <flux:icon.x-mark class="size-3.5" />
+                                        </button>
+                                    </x-confirm-modal>
                                 @endif
                             </div>
                         @endforeach

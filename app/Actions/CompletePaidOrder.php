@@ -56,6 +56,10 @@ class CompletePaidOrder
                     'amount' => ($verifiedData['amount'] ?? 0) / 100,
                     'currency' => $order->currency,
                     'status' => 'success',
+                    'gateway_transaction_id' => $verifiedData['id'] ?? null,
+                    'channel' => $verifiedData['channel'] ?? null,
+                    'fees' => isset($verifiedData['fees']) ? $verifiedData['fees'] / 100 : null,
+                    'verified_at' => now(),
                     'raw_response' => $verifiedData,
                 ]
             );
@@ -106,18 +110,23 @@ class CompletePaidOrder
      */
     public function markFailed(Order $order, array $verifiedData): void
     {
-        if ($order->payment_status === 'paid') {
+        if ($order->fresh()?->isPaid()) {
             return;
         }
+
+        // Paystack took money that does not match the order: keep what was
+        // actually charged so it can be traced and returned.
+        $mismatched = ($verifiedData['status'] ?? null) === 'success';
 
         Payment::updateOrCreate(
             ['reference' => $order->payment_reference],
             [
                 'order_id' => $order->id,
                 'gateway' => 'paystack',
-                'amount' => $order->total,
-                'currency' => $order->currency,
-                'status' => 'failed',
+                'amount' => $mismatched ? ($verifiedData['amount'] ?? 0) / 100 : $order->total,
+                'currency' => $mismatched ? ($verifiedData['currency'] ?? $order->currency) : $order->currency,
+                'status' => $mismatched ? 'mismatch' : 'failed',
+                'gateway_transaction_id' => $verifiedData['id'] ?? null,
                 'raw_response' => $verifiedData,
             ]
         );

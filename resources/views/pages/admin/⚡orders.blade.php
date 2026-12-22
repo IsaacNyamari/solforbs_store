@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\ManagesOrderRefunds;
 use App\Models\Order;
 use Flux\Flux;
 use Livewire\Attributes\Layout;
@@ -10,6 +11,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
+    use ManagesOrderRefunds;
     use WithPagination;
 
     #[Url(as: 'q')]
@@ -32,10 +34,7 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
     {
         abort_unless(in_array($status, Order::FULFILMENT_STATUSES, true), 422);
 
-        $order = Order::query()->paid()->findOrFail($orderId);
-        $order->update(['status' => $status]);
-
-        Flux::toast(variant: 'success', text: "Order {$order->order_number} marked as {$status}.");
+        $this->requestStatusChange(Order::query()->paid()->findOrFail($orderId), $status);
     }
 
     /**
@@ -47,6 +46,7 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
     public function with(): array
     {
         return [
+            ...$this->refundModalData(),
             'orders' => Order::query()
                 ->paid()
                 ->when(
@@ -61,11 +61,19 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
                 ->when($this->status !== 'all', fn($q) => $q->where('status', $this->status))
                 ->latest()
                 ->paginate(20),
-            'statuses' => Order::FULFILMENT_STATUSES,
+            // "refunded" is only still listed so older orders can be found.
+            'statuses' => [...Order::FULFILMENT_STATUSES, 'refunded'],
         ];
     }
     public function deleteOrder(Order $order)
     {
+        if ($order->refunds()->exists()) {
+            Flux::modals()->close();
+            Flux::toast(variant: 'danger', text: "Order {$order->order_number} has refunds and is kept as a money record.");
+
+            return;
+        }
+
         $order->delete();
         Flux::modals()->close();
         Flux::toast(variant: 'success', text: "Order {$order->order_number} has been deleted successfully.");
@@ -73,7 +81,7 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
 };
 ?>
 
-<div class="mx-auto max-w-full px-4 py-8 sm:px-6 lg:px-8">
+<div class="mx-auto max-w-full px-4 py-8 sm:px-6 lg:px-8" wire:poll.30s.visible>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-2xl font-bold text-zinc-900">Orders</h1>
 
@@ -94,7 +102,7 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
                 class="rounded-lg border border-zinc-300 px-3 py-2 text-sm capitalize focus:border-teal-600 focus:ring-1 focus:ring-teal-600 focus:outline-none">
                 <option value="all">All Statuses</option>
                 @foreach ($statuses as $statusOption)
-                    <option value="{{ $statusOption }}">{{ ucfirst($statusOption) }}</option>
+                    <option value="{{ $statusOption }}">{{ \App\Models\Order::statusLabel($statusOption) }}</option>
                 @endforeach
             </select>
         </div>
@@ -124,11 +132,12 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
                         <td class="px-4 py-3 text-zinc-500">{{ $order->created_at->format('d M Y') }}</td>
                         <td class="px-4 py-3"><x-shop.status-badge :status="$order->payment_status" /></td>
                         <td class="px-4 py-3">
-                            <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
+                            <select wire:key="status-{{ $order->id }}-{{ $order->status }}-{{ $selectNonce }}"
+                                wire:change="updateStatus({{ $order->id }}, $event.target.value)"
                                 class="rounded-md border border-zinc-300 py-1 pr-6 pl-2 text-xs capitalize focus:border-teal-600 focus:ring-1 focus:ring-teal-600 focus:outline-none">
-                                @foreach ($statuses as $statusOption)
+                                @foreach ([$order->status, ...$order->nextStatuses()] as $statusOption)
                                     <option value="{{ $statusOption }}" @selected($order->status === $statusOption)>
-                                        {{ ucfirst($statusOption) }}</option>
+                                        {{ \App\Models\Order::statusLabel($statusOption) }}</option>
                                 @endforeach
                             </select>
                         </td>
@@ -176,6 +185,8 @@ new #[Layout('layouts.admin')] #[Title('Orders')] class extends Component {
             </tbody>
         </table>
     </div>
+
+    <x-admin.refund-modal :order="$refundOrder" :amount="$refundAmount" :refundable="$refundable" :target="$targetStatus" />
 
     <div class="mt-6">
         {{ $orders->links() }}

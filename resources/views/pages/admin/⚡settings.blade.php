@@ -409,7 +409,9 @@ new #[Layout('layouts.admin')] #[Title('Settings')] class extends Component {
                                     <input type="file" wire:model="logoUpload" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" />
                                 </label>
                                 @if ($logoUrl)
-                                    <button type="button" wire:click="removeLogo" wire:confirm="Remove the logo?" class="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Remove</button>
+                                    <x-confirm-modal name="remove-logo" action="removeLogo" title="Remove the logo?" confirm="Remove">
+                                        <button type="button" class="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Remove</button>
+                                    </x-confirm-modal>
                                 @endif
                             </div>
                             <flux:error name="logoUpload" />
@@ -440,7 +442,9 @@ new #[Layout('layouts.admin')] #[Title('Settings')] class extends Component {
                                     <input type="file" wire:model="iconUpload" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" />
                                 </label>
                                 @if ($iconUrl)
-                                    <button type="button" wire:click="removeIcon" wire:confirm="Remove the site icon?" class="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Remove</button>
+                                    <x-confirm-modal name="remove-icon" action="removeIcon" title="Remove the site icon?" confirm="Remove">
+                                        <button type="button" class="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Remove</button>
+                                    </x-confirm-modal>
                                 @endif
                             </div>
                             <flux:error name="iconUpload" />

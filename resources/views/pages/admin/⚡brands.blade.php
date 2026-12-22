@@ -81,8 +81,10 @@ new #[Layout('layouts.admin')] #[Title('Brands')] class extends Component {
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('admin.brands.edit', $brand) }}" wire:navigate
                                 class="mr-3 font-medium text-teal-700 hover:underline">Edit</a>
-                            <button wire:click="delete({{ $brand->id }})" wire:confirm="Delete this brand?"
-                                class="font-medium text-red-600 hover:underline">Delete</button>
+                            <x-confirm-modal name="delete-brand-{{ $brand->id }}" action="delete({{ $brand->id }})" title="Delete this brand?" confirm="Delete">
+                                <button type="button"
+                                    class="font-medium text-red-600 hover:underline">Delete</button>
+                            </x-confirm-modal>
                         </td>
                     </tr>
                 @empty

@@ -2,6 +2,10 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('partials.head')
+        {{-- Live order progress needs Echo; other shop pages do not open a socket. --}}
+        @if (request()->routeIs('orders.show'))
+            @vite('resources/js/echo.js')
+        @endif
     </head>
     <body class="min-h-screen overflow-x-hidden bg-zinc-50 text-zinc-900">
         @include('partials.loading-bar')

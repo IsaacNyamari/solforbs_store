@@ -152,12 +152,16 @@ new #[Layout('layouts.admin')] #[Title('Image Migration')] class extends Compone
                 <input id="batch-size" type="number" min="1" max="2000" wire:model="batchSize"
                     class="w-32 rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-teal-600 focus:ring-1 focus:ring-teal-600 focus:outline-none" />
             </div>
-            <flux:button wire:click="queueBatch" wire:confirm="Queue this batch of image downloads?" variant="primary" icon="arrow-down-tray">
-                Queue batch
-            </flux:button>
-            <flux:button wire:click="retryFailed" wire:confirm="Reset retryable failures and queue them again?" icon="arrow-path">
-                Retry failed
-            </flux:button>
+            <x-confirm-modal name="queue-batch" action="queueBatch" title="Queue this batch of image downloads?" confirm="Queue batch" variant="primary">
+                <flux:button variant="primary" icon="arrow-down-tray">
+                    Queue batch
+                </flux:button>
+            </x-confirm-modal>
+            <x-confirm-modal name="retry-failed" action="retryFailed" title="Retry failed downloads?" confirm="Retry" text="Retryable failures are reset and queued again." variant="primary">
+                <flux:button icon="arrow-path">
+                    Retry failed
+                </flux:button>
+            </x-confirm-modal>
         </div>
         @error('batchSize')
             <p class="mt-2 text-sm text-red-600">{{ $message }}</p>

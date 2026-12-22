@@ -10,6 +10,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'order_id',
     'gateway',
     'reference',
+    'gateway_transaction_id',
+    'channel',
+    'fees',
+    'verified_at',
     'amount',
     'currency',
     'status',
@@ -24,7 +28,9 @@ class Payment extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'fees' => 'decimal:2',
             'raw_response' => 'array',
+            'verified_at' => 'datetime',
         ];
     }
 

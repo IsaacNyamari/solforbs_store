@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Exceptions\PaystackException;
+use Closure;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 class PaystackService
 {
@@ -25,7 +28,7 @@ class PaystackService
         string $currency = 'KES',
         string $provider = 'mpesa',
     ): array {
-        $response = $this->client()->post('/charge', [
+        return (array) $this->send('Unable to start Paystack mobile money charge', fn (PendingRequest $client) => $client->post('/charge', [
             'email' => $email,
             'amount' => (int) round($amount * 100),
             'reference' => $reference,
@@ -34,15 +37,7 @@ class PaystackService
                 'phone' => $this->normalizeKenyanPhone($phone),
                 'provider' => $provider,
             ],
-        ]);
-
-        if ($response->failed() || ! $response->json('status')) {
-            throw new RuntimeException(
-                'Unable to start Paystack mobile money charge: '.$response->json('message', 'Unknown error')
-            );
-        }
-
-        return $response->json('data', []);
+        ]));
     }
 
     /**
@@ -70,15 +65,67 @@ class PaystackService
      */
     public function verifyTransaction(string $reference): array
     {
-        $response = $this->client()->get("/transaction/verify/{$reference}");
+        return (array) $this->send('Unable to verify Paystack transaction', fn (PendingRequest $client) => $client->get('/transaction/verify/'.rawurlencode($reference)));
+    }
 
-        if ($response->failed() || ! $response->json('status')) {
-            throw new RuntimeException(
-                'Unable to verify Paystack transaction: '.$response->json('message', 'Unknown error')
-            );
-        }
+    /**
+     * @param  int  $amount  In the currency's subunit.
+     * @return array<string, mixed>
+     */
+    public function createRefund(string $transactionReference, int $amount, string $currency, string $reference, string $merchantNote): array
+    {
+        return (array) $this->send('Paystack did not accept the refund', fn (PendingRequest $client) => $client->post('/refund', [
+            'transaction' => $transactionReference,
+            'amount' => $amount,
+            'currency' => $currency,
+            'reference' => $reference,
+            'merchant_note' => $merchantNote,
+        ]));
+    }
 
-        return $response->json('data', []);
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listRefunds(int $transactionId): array
+    {
+        return (array) $this->send('Unable to list Paystack refunds', fn (PendingRequest $client) => $client->get('/refund', [
+            'transaction' => $transactionId,
+            'perPage' => 100,
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function fetchRefund(int $refundId): array
+    {
+        return (array) $this->send('Unable to fetch the Paystack refund', fn (PendingRequest $client) => $client->get("/refund/{$refundId}"));
+    }
+
+    /**
+     * Only valid for a refund Paystack has flagged as "needs-attention".
+     *
+     * @return array<string, mixed>
+     */
+    public function retryRefund(int $refundId, string $currency, string $accountNumber, string $bankId): array
+    {
+        return (array) $this->send('Unable to retry the Paystack refund', fn (PendingRequest $client) => $client->post("/refund/retry_with_customer_details/{$refundId}", [
+            'refund_account_details' => [
+                'currency' => $currency,
+                'account_number' => $accountNumber,
+                'bank_id' => $bankId,
+            ],
+        ]));
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listBanks(string $currency): array
+    {
+        return (array) $this->send('Unable to list Paystack banks', fn (PendingRequest $client) => $client->get('/bank', [
+            'currency' => $currency,
+        ]));
     }
 
     public function isConfigured(): bool
@@ -86,10 +133,34 @@ class PaystackService
         return filled(config('services.paystack.secret_key'));
     }
 
+    /**
+     * @param  Closure(PendingRequest): Response  $request
+     */
+    private function send(string $context, Closure $request): mixed
+    {
+        try {
+            $response = $request($this->client());
+        } catch (ConnectionException $e) {
+            throw new PaystackException("{$context}: Paystack could not be reached.", previous: $e);
+        }
+
+        if ($response->failed() || ! $response->json('status')) {
+            throw new PaystackException(
+                "{$context}: ".$response->json('message', 'Unknown error'),
+                rejected: ! $response->serverError(),
+                httpStatus: $response->status(),
+            );
+        }
+
+        return $response->json('data', []);
+    }
+
     private function client(): PendingRequest
     {
         return Http::withToken((string) config('services.paystack.secret_key'))
             ->acceptJson()
+            ->connectTimeout(10)
+            ->timeout(30)
             ->baseUrl(self::BASE_URL);
     }
 }

@@ -177,11 +177,12 @@ new #[Layout('layouts.admin')] #[Title('Customize Store')] class extends Compone
         </div>
 
         <div class="flex items-center gap-3">
-            <button type="button" wire:click="resetToDefaults"
-                wire:confirm="Reset every customized section to its default text?"
-                class="text-sm font-medium text-zinc-500 hover:text-red-600">
-                Reset to Defaults
-            </button>
+            <x-confirm-modal name="reset-customization" action="resetToDefaults" title="Reset to defaults?" confirm="Reset" text="Every customized section goes back to its default text.">
+                <button type="button"
+                    class="text-sm font-medium text-zinc-500 hover:text-red-600">
+                    Reset to Defaults
+                </button>
+            </x-confirm-modal>
             <button type="button" wire:click="save"
                 class="rounded-lg bg-teal-600 px-6 py-2.5 font-semibold text-white hover:bg-teal-700">
                 Publish Changes

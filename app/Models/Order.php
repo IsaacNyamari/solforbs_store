@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\OrderUpdated;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -72,9 +73,109 @@ class Order extends Model
     }
 
     /**
-     * Statuses an admin may set on a paid order.
+     * @return HasMany<Refund, $this>
      */
-    public const FULFILMENT_STATUSES = ['processing', 'completed', 'cancelled', 'refunded'];
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    /**
+     * Statuses an admin may set on a paid order. Money is only ever returned
+     * through a refund, so "refunded" is not something to set by hand.
+     */
+    public const FULFILMENT_STATUSES = ['processing', 'packaging', 'in_transit', 'delivered', 'cancelled', 'returned'];
+
+    /**
+     * Where an order may go from each status. Single steps back are allowed
+     * to undo a mistake.
+     */
+    private const TRANSITIONS = [
+        'pending' => ['processing', 'cancelled'],
+        'processing' => ['packaging', 'in_transit', 'delivered', 'cancelled'],
+        'packaging' => ['processing', 'in_transit', 'delivered', 'cancelled'],
+        'in_transit' => ['packaging', 'delivered', 'cancelled', 'returned'],
+        'delivered' => ['in_transit', 'returned'],
+        'cancelled' => ['processing'],
+        'returned' => ['delivered'],
+        'refunded' => [],
+    ];
+
+    /**
+     * @return array<int, string>
+     */
+    public function nextStatuses(): array
+    {
+        return self::TRANSITIONS[$this->status] ?? [];
+    }
+
+    public static function statusLabel(string $status): string
+    {
+        return ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /**
+     * @return HasMany<OrderStatusHistory, $this>
+     */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::created(fn (Order $order) => $order->recordStatus());
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged('status')) {
+                $order->recordStatus();
+            }
+        });
+    }
+
+    private function recordStatus(): void
+    {
+        $this->statusHistories()->create(['status' => $this->status ?? 'pending', 'user_id' => auth()->id()]);
+
+        OrderUpdated::dispatch($this->id);
+    }
+
+    /**
+     * Statuses that allow the customer's money to be refunded.
+     */
+    public const REFUNDABLE_STATUSES = ['cancelled', 'returned', 'refunded'];
+
+    public function isRefundable(): bool
+    {
+        return $this->isPaid() && in_array($this->status, self::REFUNDABLE_STATUSES, true);
+    }
+
+    /**
+     * Why the order may not be moved to the given status, or null if it may.
+     */
+    public function statusChangeBlocker(string $status): ?string
+    {
+        if ($status === $this->status) {
+            return null;
+        }
+
+        if (! in_array($status, $this->nextStatuses(), true)) {
+            return 'An order that is '.strtolower(self::statusLabel($this->status)).' cannot be moved to '.strtolower(self::statusLabel($status)).'.';
+        }
+
+        if (in_array($status, self::REFUNDABLE_STATUSES, true)) {
+            return null;
+        }
+
+        if ($this->refunds()->where('status', '!=', Refund::STATUS_FAILED)->exists()) {
+            return 'This order has a refund, so it cannot go back into fulfilment.';
+        }
+
+        if ($this->payment()->where('status', '!=', 'success')->exists()) {
+            return 'Paystack has not confirmed this payment, so the order cannot be processed.';
+        }
+
+        return null;
+    }
 
     /**
      * Only orders paid through checkout are real orders; unpaid checkout

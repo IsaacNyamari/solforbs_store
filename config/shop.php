@@ -83,6 +83,13 @@ return [
     'returns' => [
         'window_days' => (int) env('SHOP_RETURN_WINDOW_DAYS', 7),
         'refund_days' => (int) env('SHOP_REFUND_DAYS', 7),
+
+        // Percentage of the amount paid that is pre-filled when an admin
+        // refunds an order. The admin can change it for each refund.
+        'refund_percentage' => [
+            'cancelled' => (float) env('SHOP_REFUND_PERCENT_CANCELLED', 100),
+            'returned' => (float) env('SHOP_REFUND_PERCENT_RETURNED', 100),
+        ],
     ],
 
 ];
