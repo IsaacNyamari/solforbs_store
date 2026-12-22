@@ -58,6 +58,9 @@
                     <flux:sidebar.item icon="cog-6-tooth" :href="route('admin.settings')" :current="request()->routeIs('admin.settings')" wire:navigate>
                         Settings
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="rocket-launch" :href="route('admin.deployments')" :current="request()->routeIs('admin.deployments')" wire:navigate>
+                        Deployments
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

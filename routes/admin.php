@@ -33,6 +33,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::livewire('/images', 'pages::admin.images')->name('images');
 
+    Route::livewire('/deployments', 'pages::admin.deployments')->name('deployments');
     Route::livewire('/settings', 'pages::admin.settings')->name('settings');
     Route::livewire('/customization', 'pages::admin.customization')->name('customization');
 });
