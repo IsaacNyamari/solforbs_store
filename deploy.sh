@@ -8,6 +8,16 @@ set -Eeuo pipefail
 main() {
     cd "$(dirname "$0")"
     export HOME="${HOME:-$PWD/storage}"
+    # The web user's home often cannot be written to, so keep the caches here.
+    export npm_config_cache="$PWD/storage/app/deploy-cache/npm"
+    export COMPOSER_HOME="$PWD/storage/app/deploy-cache/composer"
+
+    # Two installs at once corrupt node_modules.
+    mkdir -p storage/app/deploy-cache
+    if command -v flock >/dev/null; then
+        exec 9>storage/app/deploy-cache/lock
+        flock -n 9 || { echo "Another deployment is already running."; exit 1; }
+    fi
 
     PHP="${PHP_BIN:-php}"
     COMPOSER="${COMPOSER_BIN:-composer}"
